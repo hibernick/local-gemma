@@ -1,29 +1,21 @@
 #!/usr/bin/env python3
 import argparse
 import asyncio
-import json
 import os
 import sys
-import urllib.request
-import urllib.error
 from pathlib import Path
+
+from local_health import LocalError, HINTS, preflight, completion
 
 MODEL = 'gemma4-26b'
 MODEL_PATH = Path.home() / '.litert-lm/models/gemma4-26b/model.litertlm'
 URL = 'http://127.0.0.1:9379/v1/chat/completions'
 
 
-def ask(prompt, timeout):
-    payload = {'model': MODEL, 'messages': [{'role': 'user', 'content': prompt}], 'stream': False}
-    req = urllib.request.Request(URL, data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json'})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=timeout) as response:
-        result = json.load(response)
-    choice = result['choices'][0]
-    content = choice['message'].get('content')
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError('No text returned by local model')
-    if choice.get('finish_reason') == 'length':
+def ask(prompt, timeout, preflight_timeout=5):
+    preflight(URL, MODEL, preflight_timeout)
+    content, finish = completion(URL, MODEL, prompt, timeout)
+    if finish == 'length':
         print('Warning: response reached token limit', file=sys.stderr)
     print(content)
 
@@ -48,30 +40,43 @@ async def agent(prompt, workspace, timeout):
 
 def main():
     parser = argparse.ArgumentParser(description='Local Gemma for Codex (no MCP)')
-    parser.add_argument('mode', choices=['ask', 'agent'])
+    parser.add_argument('mode', choices=['ask', 'agent', 'status', 'doctor'])
     parser.add_argument('prompt', nargs='?')
     parser.add_argument('--stdin', action='store_true', help='Read prompt or append context from stdin')
     parser.add_argument('--workspace', type=Path, help='Required in agent mode')
     parser.add_argument('--timeout', type=int, default=600)
+    parser.add_argument('--preflight-timeout', type=int, default=5,
+                        help='Wall-clock seconds for the model-list health check')
     args = parser.parse_args()
-    if args.timeout <= 0:
-        parser.error('timeout must be positive')
+    if args.timeout <= 0 or args.preflight_timeout <= 0:
+        parser.error('timeouts must be positive')
+    if args.mode in ('status', 'doctor') and (args.prompt is not None or args.stdin or args.workspace):
+        parser.error('status/doctor do not accept prompts, stdin or workspace')
     prompt = args.prompt or ''
     if args.stdin:
         prompt += ('\n\n' if prompt else '') + sys.stdin.read()
-    if not prompt.strip():
+    if args.mode in ('ask', 'agent') and not prompt.strip():
         parser.error('provide a prompt or --stdin')
     if args.mode == 'agent' and not args.workspace:
         parser.error('agent mode requires --workspace')
     try:
         if args.mode == 'ask':
-            ask(prompt, args.timeout)
+            ask(prompt, args.timeout, args.preflight_timeout)
+        elif args.mode in ('status', 'doctor'):
+            preflight(URL, MODEL, args.preflight_timeout)
+            print(f'local-gemma: {URL}: model {MODEL} listed; generation not tested', file=sys.stderr)
         else:
             workspace = args.workspace.expanduser().resolve(strict=True)
             if not workspace.is_dir() or workspace == Path.home() or workspace == Path('/'):
                 raise ValueError('Specify a project directory, not home or root')
             asyncio.run(agent(prompt, workspace, args.timeout))
-    except (Exception, KeyboardInterrupt) as exc:
+    except LocalError as exc:
+        print(f'local-gemma: {exc}. {HINTS[exc.code]}', file=sys.stderr)
+        return exc.code
+    except KeyboardInterrupt:
+        print('local-gemma: interrupted', file=sys.stderr)
+        return 130
+    except Exception as exc:
         print(f'local-gemma: {type(exc).__name__}: {exc}', file=sys.stderr)
         return 1
     return 0
