@@ -1,6 +1,28 @@
 #!/bin/bash
 set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
+# Explicit skill-only upgrade: leave the runtime, wrappers and user config intact.
+if [[ "${1:-}" == "--upgrade-skill" ]]; then
+  if [[ $# -ne 1 ]]; then echo 'Usage: bash install.sh --upgrade-skill' >&2; exit 1; fi
+  skill="$HOME/.agents/skills/local-gemma"
+  target="$skill/SKILL.md"
+  if [[ ! -d "$skill" || -L "$skill" || ! -f "$target" || -L "$target" ]]; then
+    echo "Expected existing regular skill file: $target (not overwritten)" >&2; exit 1
+  fi
+  # Backups outside skill discovery; private directory, unique per upgrade.
+  umask 077
+  backups="$HOME/.local/state/local-gemma/backups"
+  mkdir -p "$backups"
+  backup="$(mktemp -d "$backups/skill.XXXXXXXX")"
+  cp -p "$target" "$backup/SKILL.md"
+  staged="$(mktemp "$skill/.SKILL.md.XXXXXXXX")"
+  trap 'rm -f "$staged"' EXIT
+  cp "$src/local-gemma/SKILL.md" "$staged"
+  chmod 644 "$staged"
+  mv -f "$staged" "$target"
+  printf 'Updated: %s\nPrevious skill backed up: %s/SKILL.md\n' "$target" "$backup"
+  exit 0
+fi
 venv="${1:-$HOME/litert/.venv}"
 venv="$(cd "$venv" && pwd)"
 if [[ ! -x "$venv/bin/python" || ! -x "$venv/bin/litert-lm" ]]; then

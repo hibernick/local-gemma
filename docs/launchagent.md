@@ -1,6 +1,6 @@
 # Optional macOS LaunchAgent
 
-After installing local-gemma (or using the safe upgrade procedure, when available),
+After a fresh installation of the updated local-gemma runtime,
 run these commands as the logged-in macOS user, without sudo:
 
 ```sh
@@ -55,7 +55,13 @@ To retain manual-only operation, do not install the service (or uninstall it);
 use `~/.local/bin/local-gemma-serve` and Ctrl+C as before. The wrapper fixes host,
 port and configuration and no longer accepts server overrides. Existing custom
 installations must be backed up before updating; do not overwrite them manually.
-If using a previous installation, stop the old server before upgrading.
+If using a previous installation, stop the old server before upgrading. The
+`--upgrade-skill` option updates only SKILL.md and is insufficient for this
+service. For a runtime migration, first move the existing skill directory and
+CLI wrappers to a private backup location, run the fresh installer, and review
+and selectively restore custom configuration (not the old runtime or wrappers).
+Retain the backup for rollback; do not activate the service before reviewing
+custom changes.
 
 ## Apple Silicon verification (requires the real machine and installed model)
 
