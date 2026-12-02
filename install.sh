@@ -9,7 +9,7 @@ fi
 skill="$HOME/.agents/skills/local-gemma"
 bin="$HOME/.local/bin"
 mkdir -p "$HOME/.agents/skills" "$bin"
-for path in "$skill" "$bin/local-gemma" "$bin/local-gemma-serve"; do
+for path in "$skill" "$bin/local-gemma" "$bin/local-gemma-serve" "$bin/local-gemma-service"; do
   if [[ -e "$path" || -L "$path" ]]; then echo "Already exists: $path (not overwritten)" >&2; exit 1; fi
 done
 mkdir -p "$skill"
@@ -22,7 +22,8 @@ import sys
 v, skill, b = map(Path, sys.argv[1:])
 for name, argv in {
     'local-gemma': [v/'bin/python', skill/'scripts/gemma.py'],
-    'local-gemma-serve': [v/'bin/litert-lm', 'serve', '--host', '127.0.0.1', '--port', '9379', '--config', skill/'litert-config.json'],
+    'local-gemma-serve': [v/'bin/python', skill/'scripts/service.py', 'serve'],
+    'local-gemma-service': [v/'bin/python', skill/'scripts/service.py'],
 }.items():
     p = b/name
     p.write_text('#!/bin/sh\nexec ' + ' '.join(quote(str(x)) for x in argv) + ' "$@"\n')
