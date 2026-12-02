@@ -105,7 +105,12 @@ class ServiceTests(unittest.TestCase):
             with patch.object(service, "PORT", foreign.getsockname()[1]):
                 with self.assertRaisesRegex(RuntimeError, "occupied"):
                     service.ensure_port_free()
-                self.assertEqual(foreign.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN), 1)
+                with socket.create_connection(foreign.getsockname(), timeout=2) as client:
+                    foreign.settimeout(2)
+                    conn, _ = foreign.accept()
+                    with conn:
+                        client.sendall(b'ok')
+                        self.assertEqual(conn.recv(2), b'ok')
         # Releasing the socket lets the caller proceed; no process was signalled.
 
     def test_serve_fixed_endpoint_and_inherited_lock(self):
