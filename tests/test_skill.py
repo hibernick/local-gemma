@@ -71,7 +71,7 @@ class InstallerTests(unittest.TestCase):
         installed = self.skill / "SKILL.md"
         self.assertEqual(installed.read_bytes(), SKILL.read_bytes())
         validate_skill(self, installed)
-        for name in ("local-gemma", "local-gemma-serve"):
+        for name in ("local-gemma", "local-gemma-serve", "local-gemma-service"):
             self.assertTrue(os.access(self.bin / name, os.X_OK))
         installed.write_text("custom skill\n")
         self.install(self.venv, success=False)
@@ -89,7 +89,7 @@ class InstallerTests(unittest.TestCase):
         script.write_text("# custom script\n")
         wrapper = self.bin / "local-gemma"
         wrapper.write_text("#!/bin/sh\n# custom wrapper\n")
-        preserved = {p: p.read_bytes() for p in (config, extra, script, wrapper, self.bin / "local-gemma-serve")}
+        preserved = {p: p.read_bytes() for p in (config, extra, script, wrapper, self.bin / "local-gemma-serve", self.bin / "local-gemma-service")}
         result = self.install("--upgrade-skill")
         self.assertEqual(installed.read_bytes(), SKILL.read_bytes())
         validate_skill(self, installed)

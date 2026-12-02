@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from local_health import LocalError, HINTS, preflight, completion
+from service import engine_lock, ensure_port_free
 
 MODEL = 'gemma4-26b'
 MODEL_PATH = Path.home() / '.litert-lm/models/gemma4-26b/model.litertlm'
@@ -69,7 +70,9 @@ def main():
             workspace = args.workspace.expanduser().resolve(strict=True)
             if not workspace.is_dir() or workspace == Path.home() or workspace == Path('/'):
                 raise ValueError('Specify a project directory, not home or root')
-            asyncio.run(agent(prompt, workspace, args.timeout))
+            with engine_lock():
+                ensure_port_free()
+                asyncio.run(agent(prompt, workspace, args.timeout))
     except LocalError as exc:
         print(f'local-gemma: {exc}. {HINTS[exc.code]}', file=sys.stderr)
         return exc.code

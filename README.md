@@ -4,11 +4,13 @@ Install: `bash install.sh` (or `bash install.sh /absolute/path/to/.venv`). Requi
 
 In one terminal run `~/.local/bin/local-gemma-serve`. In another run `~/.local/bin/local-gemma ask 'Return the word OK'`.
 
-To use SDK agent mode, stop the standalone server with Ctrl+C, then run `~/.local/bin/local-gemma agent --workspace "$PWD" 'Find potential bugs and report evidence'` in the project directory. Agent mode starts and stops its own engine. It has read-only tool policies, not an OS-level security sandbox. No automatic edits or shell execution. Only use in trusted workspaces.
+To use SDK agent mode, stop the standalone server with Ctrl+C (or use `local-gemma-service stop` for a managed server), then run `~/.local/bin/local-gemma agent --workspace "$PWD" 'Find potential bugs and report evidence'` in the project directory. Agent mode starts and stops its own engine. It has read-only tool policies, not an OS-level security sandbox. No automatic edits or shell execution. Only use in trusted workspaces.
 
-Start a new local Codex session and invoke `$local-gemma`. The skill includes a single explicitly approved Codex loopback permission retry; see below. No MCP or cloud endpoint is configured. The HTTP server is bound to localhost. The configuration targets 16K total context for standalone serving; SDK defaults are separate. No daemon is installed.
+Start a new local Codex session and invoke `$local-gemma`. The skill includes a single explicitly approved Codex loopback permission retry; see below. No MCP or cloud endpoint is configured. The HTTP server is bound to localhost. The configuration targets 16K total context for standalone serving; SDK defaults are separate. No daemon is installed automatically; see [optional macOS service](docs/launchagent.md).
 
 ## Update an existing skill (without changing the runtime)
+
+This skill-only upgrade does not install the new LaunchAgent CLI or guarded server wrapper. To adopt the service on an existing installation, see the migration notes in [optional macOS service](docs/launchagent.md).
 
 Run `bash install.sh --upgrade-skill` from the updated checkout. It replaces only the installed `SKILL.md`, saves the previous file under `~/.local/state/local-gemma/backups/skill.*/SKILL.md` (the exact path is printed), and leaves the JSON configuration, scripts, wrappers and other custom files unchanged. No model download or virtual environment is needed for this operation. Review the backup and manually reapply any custom skill instructions if appropriate. To roll back, copy the printed backup file over the installed `SKILL.md`. Start a new Codex session after upgrading.
 

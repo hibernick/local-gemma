@@ -1,0 +1,18 @@
+name: LaunchAgent tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  unit:
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p 'test_service.py' -v
+      - run: bash -n install.sh
