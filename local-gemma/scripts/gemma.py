@@ -7,6 +7,7 @@ import sys
 import urllib.request
 import urllib.error
 from pathlib import Path
+from service import engine_lock, ensure_port_free
 
 MODEL = 'gemma4-26b'
 MODEL_PATH = Path.home() / '.litert-lm/models/gemma4-26b/model.litertlm'
@@ -70,7 +71,9 @@ def main():
             workspace = args.workspace.expanduser().resolve(strict=True)
             if not workspace.is_dir() or workspace == Path.home() or workspace == Path('/'):
                 raise ValueError('Specify a project directory, not home or root')
-            asyncio.run(agent(prompt, workspace, args.timeout))
+            with engine_lock():
+                ensure_port_free()
+                asyncio.run(agent(prompt, workspace, args.timeout))
     except (Exception, KeyboardInterrupt) as exc:
         print(f'local-gemma: {type(exc).__name__}: {exc}', file=sys.stderr)
         return 1
