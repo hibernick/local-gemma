@@ -39,3 +39,7 @@ bash -n install.sh
 ```
 
 CI runs these checks on Linux and macOS with fake installation environments and validates YAML front matter and skill instructions. It does not execute real Codex approvals or inference; use the smoke test above for those.
+
+## Experimental LiteRT-LM evaluation
+
+See [2026-12-18 evaluation](docs/litert-lm-evaluation-2026-12-18.md) for updated Gemma 4 artifacts, M5 Max benchmarks, thinking-budget experiments, GPU allocation limits and HTTP API findings. These are experimental results, not changes to installation defaults. Follow-up: [reasoning effort #19](https://github.com/hibernick/local-gemma/issues/19), [tool calling #20](https://github.com/hibernick/local-gemma/issues/20), [benchmarks and quality #21](https://github.com/hibernick/local-gemma/issues/21).
