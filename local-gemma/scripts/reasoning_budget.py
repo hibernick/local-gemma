@@ -46,7 +46,25 @@ def install():
         raise RuntimeError("reasoning adapter requires LiteRT-LM 0.21.0")
     from litert_lm_cli.commands.serve import openai_common
     import litert_lm
+    from litert_lm_cli.commands.serve.openai_handler import OpenAIHandler
+    original_body = OpenAIHandler.parse_request_body
     original = openai_common.parse_thinking_config
+
+    def parse_body(self):
+        body = original_body(self)
+        endpoint = self.path.split("?", 1)[0]
+        if body is None or endpoint not in ("/v1/responses", "/v1/chat/completions"):
+            return body
+        try:
+            if not isinstance(body, dict):
+                raise ValueError("request must be an object")
+            prepare(body, "responses" if endpoint == "/v1/responses" else "chat")
+        except ValueError as exc:
+            self.send_error(400, str(exc))
+            return None
+        return body
+
+    OpenAIHandler.parse_request_body = parse_body
 
     def parse(body, model_id=None):
         # Both upstream endpoints call this parser. Chat parses its output
@@ -61,3 +79,9 @@ def install():
         return litert_lm.ThinkingConfig(enable_thinking=budget > 0,
                                         thinking_token_budget=budget)
     openai_common.parse_thinking_config = parse
+
+
+if __name__ == "__main__":
+    install()
+    from litert_lm_cli.main import main
+    main()
