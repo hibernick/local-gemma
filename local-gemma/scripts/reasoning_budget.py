@@ -1,5 +1,4 @@
 """Opt-in LiteRT-LM 0.21.0 launcher; no site-packages modifications."""
-import sys
 from importlib.metadata import version
 
 BUDGETS = dict(none=0, minimal=128, low=512, medium=2048, high=4096, xhigh=8192)
@@ -25,6 +24,9 @@ def prepare(body, endpoint):
     effort = values[0] if values else DEFAULT_EFFORT
     keys = ("max_output_tokens",) if endpoint == "responses" else (
         "max_completion_tokens", "max_tokens")
+    other_keys = ("max_completion_tokens", "max_tokens") if endpoint == "responses" else ("max_output_tokens",)
+    if any(key in body for key in other_keys):
+        raise ValueError("output limit belongs to another endpoint")
     limits = []
     for key in keys:
         if key in body:
