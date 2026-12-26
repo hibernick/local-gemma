@@ -1,6 +1,30 @@
 #!/bin/bash
 set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
+# Opt-in Google backend upgrade for existing installations; preserve wrappers/config.
+if [[ "${1:-}" == "--upgrade-google" ]]; then
+  if [[ $# -ne 1 ]]; then echo 'Usage: bash install.sh --upgrade-google' >&2; exit 1; fi
+  scripts="$HOME/.agents/skills/local-gemma/scripts"
+  if [[ ! -d "$scripts" || -L "$scripts" || ! -f "$scripts/gemma.py" || -L "$scripts/gemma.py" ]]; then
+    echo 'Expected existing regular runtime files' >&2; exit 1
+  fi
+  if [[ -L "$scripts/google_backend.py" || ( -e "$scripts/google_backend.py" && ! -f "$scripts/google_backend.py" ) ]]; then
+    echo 'Unexpected Google backend target (not overwritten)' >&2; exit 1
+  fi
+  umask 077
+  backups="$HOME/.local/state/local-gemma/backups"
+  mkdir -p "$backups"
+  backup="$(mktemp -d "$backups/google.XXXXXXXX")"
+  cp -p "$scripts/gemma.py" "$backup/"
+  if [[ -f "$scripts/google_backend.py" ]]; then cp -p "$scripts/google_backend.py" "$backup/"; fi
+  staged="$(mktemp -d "$scripts/.google.XXXXXXXX")"
+  trap 'rm -rf "$staged"' EXIT
+  cp "$src/local-gemma/scripts/gemma.py" "$src/local-gemma/scripts/google_backend.py" "$staged/"
+  mv -f "$staged/google_backend.py" "$scripts/google_backend.py"
+  mv -f "$staged/gemma.py" "$scripts/gemma.py"
+  printf 'Updated Google runtime. Previous files backed up: %s\n' "$backup"
+  exit 0
+fi
 # Explicit skill-only upgrade: leave the runtime, wrappers and user config intact.
 if [[ "${1:-}" == "--upgrade-skill" ]]; then
   if [[ $# -ne 1 ]]; then echo 'Usage: bash install.sh --upgrade-skill' >&2; exit 1; fi
