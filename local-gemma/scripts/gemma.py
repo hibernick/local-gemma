@@ -7,6 +7,7 @@ from pathlib import Path
 
 from local_health import LocalError, HINTS, preflight, completion
 from service import engine_lock, ensure_port_free
+import google_backend
 
 MODEL = 'gemma4-26b'
 MODEL_PATH = Path.home() / '.litert-lm/models/gemma4-26b/model.litertlm'
@@ -43,12 +44,18 @@ def main():
     parser = argparse.ArgumentParser(description='Local Gemma for Codex (no MCP)')
     parser.add_argument('mode', choices=['ask', 'agent', 'status', 'doctor'])
     parser.add_argument('prompt', nargs='?')
+    parser.add_argument('--backend', choices=['local', 'google'], default='local')
+    parser.add_argument('--model', help='Google API model (default: gemma-4-26b-a4b-it)')
     parser.add_argument('--stdin', action='store_true', help='Read prompt or append context from stdin')
     parser.add_argument('--workspace', type=Path, help='Required in agent mode')
     parser.add_argument('--timeout', type=int, default=600)
     parser.add_argument('--preflight-timeout', type=int, default=5,
                         help='Wall-clock seconds for the model-list health check')
     args = parser.parse_args()
+    if args.backend == 'google' and args.mode not in ('ask', 'agent'):
+        parser.error('Google backend supports ask and agent only')
+    if args.model and args.backend != 'google':
+        parser.error('--model requires --backend google')
     if args.timeout <= 0 or args.preflight_timeout <= 0:
         parser.error('timeouts must be positive')
     if args.mode in ('status', 'doctor') and (args.prompt is not None or args.stdin or args.workspace):
@@ -61,7 +68,15 @@ def main():
     if args.mode == 'agent' and not args.workspace:
         parser.error('agent mode requires --workspace')
     try:
-        if args.mode == 'ask':
+        if args.backend == 'google':
+            workspace = None
+            if args.mode == 'agent':
+                workspace = args.workspace.expanduser().resolve(strict=True)
+                if not workspace.is_dir() or workspace == Path.home() or workspace == Path('/'):
+                    raise ValueError('Specify a project directory, not home or root')
+            print(google_backend.run(prompt, args.model or google_backend.DEFAULT_MODEL,
+                                     args.timeout, workspace))
+        elif args.mode == 'ask':
             ask(prompt, args.timeout, args.preflight_timeout)
         elif args.mode in ('status', 'doctor'):
             preflight(URL, MODEL, args.preflight_timeout)

@@ -103,6 +103,18 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(len(list(self.backups.glob("*/SKILL.md"))), 2)
         self.assertEqual(backups[0].read_text(), "custom skill\n")
 
+    def test_google_upgrade_preserves_config_and_backs_up_runtime(self):
+        self.install(self.venv)
+        runtime = self.skill / "scripts/gemma.py"
+        runtime.write_text("# custom runtime")
+        config = self.skill / "litert-config.json"
+        config.write_text('{"custom": true}')
+        self.install("--upgrade-google")
+        self.assertEqual(runtime.read_bytes(), (ROOT / "local-gemma/scripts/gemma.py").read_bytes())
+        self.assertEqual(config.read_text(), '{"custom": true}')
+        self.assertEqual(list(self.backups.glob("google.*/gemma.py"))[0].read_text(), "# custom runtime")
+        self.assertTrue((self.skill / "scripts/google_backend.py").is_file())
+
     def test_upgrade_requires_existing_skill(self):
         self.install("--upgrade-skill", success=False)
         self.assertFalse(self.skill.exists())

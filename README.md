@@ -6,7 +6,34 @@ In one terminal run `~/.local/bin/local-gemma-serve`. In another run `~/.local/b
 
 To use SDK agent mode, stop the standalone server with Ctrl+C (or use `local-gemma-service stop` for a managed server), then run `~/.local/bin/local-gemma agent --workspace "$PWD" 'Find potential bugs and report evidence'` in the project directory. Agent mode starts and stops its own engine. It has read-only tool policies, not an OS-level security sandbox. No automatic edits or shell execution. Only use in trusted workspaces.
 
-Start a new local Codex session and invoke `$local-gemma`. The skill includes a single explicitly approved Codex loopback permission retry; see below. No MCP or cloud endpoint is configured. The HTTP server is bound to localhost. The configuration targets 16K total context for standalone serving; SDK defaults are separate. No daemon is installed automatically; see [optional macOS service](docs/launchagent.md).
+Start a new local Codex session and invoke `$local-gemma`. The skill includes a single explicitly approved Codex loopback permission retry; see below. No MCP is required. Cloud inference is opt-in; local inference is the default. The HTTP server is bound to localhost. The configuration targets 16K total context for standalone serving; SDK defaults are separate. No daemon is installed automatically; see [optional macOS service](docs/launchagent.md).
+
+## Optional Google Gemini API backend
+
+Use the Gemini Developer API (AI Studio API key), not the local server. No new Python dependencies or model download are required. The default backend remains local; there is no automatic cloud fallback.
+
+From a checkout, with a compatible Python 3.9+:
+
+```sh
+# Set GEMINI_API_KEY in your environment using your existing secret storage.
+python3 local-gemma/scripts/gemma.py ask --backend google --stdin <<'EOF'
+Return only the integer result of 17 * 23
+EOF
+```
+
+For an existing installation, run `bash install.sh --upgrade-google` to replace only the two CLI runtime files (previous files are backed up). Optionally run `bash install.sh --upgrade-skill` to update the skill separately. Fresh installs already include the cloud backend.
+
+```sh
+local-gemma ask 'Return only 391' --backend google
+local-gemma ask 'Review this code' --backend google --model gemma-4-31b-it --stdin < relative/path.c
+local-gemma agent --backend google --workspace "$PWD" 'Investigate the project; cite file paths and lines.'
+```
+
+Default cloud model: `gemma-4-26b-a4b-it`. Any compatible Gemini API model ID can be selected with `--model`. Credentials are read from `GEMINI_API_KEY` or `GOOGLE_API_KEY` (in that order), sent in the HTTPS header, never passed on the command line. The key must be enabled for the Gemini Developer API; this does not implement Vertex AI OAuth. HTTP 429 is reported without automatic retries. Local service and engine locks are not used in cloud mode.
+
+**Privacy:** cloud mode sends your prompt, explicitly supplied stdin and any requested tool results to Google. Use only a trusted Git workspace whose tracked content you are permitted to share; do not assume the API is private or free merely because you have a key. The cloud agent can list/find tracked paths, read small UTF-8 files and search their contents. It excludes untracked files, symlinks and common credential filenames but cannot detect secrets in ordinary source files. Tool rounds and file sizes are bounded. Commands, edits, compilation and test execution are not enabled in agent mode; use your normal shell to perform those actions. The local backend's existing policies are unchanged.
+
+See [Gemma API documentation](https://gemma.ai/deployment/gemini-api/) for supported models. Unit tests mock the HTTP exchange; a live smoke test requires your API key and network access.
 
 ## Update an existing skill (without changing the runtime)
 

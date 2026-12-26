@@ -27,6 +27,10 @@ The CLI currently reports generic failures with exit code 1; inspect the error a
 
 For explicit user delegation, actually invoke the CLI and use its output. For implicit delegation, prefer deterministic tools when they are sufficient. Keep independent requests small and avoid parallel agent instances. Agent mode is deliberately read-only; Astra applies verified edits itself.
 
+## Explicit cloud mode
+
+Only use Google API on explicit user request, with `--backend google`. Never switch a local request to cloud automatically. Use `local-gemma ask 'TASK' --backend google` or `local-gemma agent --backend google --workspace "$PWD" 'TASK'`; optionally select `--model gemma-4-31b-it`. The default cloud model is `gemma-4-26b-a4b-it`. Cloud mode does not need the local server and does not qualify for the loopback permission retry. Read credentials from the environment, never request or print the key. Cloud mode sends prompt, stdin and agent tool results to Google: only use explicitly permitted trusted Git workspaces/content. The cloud agent can read/list/search tracked files; it cannot edit, run commands, compile or run tests. Report quota errors without retrying automatically. For existing installs, update the runtime with `bash install.sh --upgrade-google` before using this mode.
+
 ## Optional macOS service
 
 If the user uses the LaunchAgent, suggest `~/.local/bin/local-gemma-service status` to inspect it and `~/.local/bin/local-gemma-service start` only for an explicitly stopped or failed managed server. Do not start a second server or stop a service automatically. For SDK mode, the user must explicitly stop the managed server with `~/.local/bin/local-gemma-service stop` first and may restart it after the SDK exits. The CLI refuses concurrent engines and occupied ports; do not bypass these checks.
